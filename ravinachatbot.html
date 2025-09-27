@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>AI Chatbot with Voice & Color Animation</title>
+
+  <!-- Google Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --light-text: #0f172a;
+      --dark-bg: #0f172a;
+      --dark-text: #e2e8f0;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      margin: 0;
+      height: 100vh;
+      background: linear-gradient(45deg, #ff7e5f, #feb47b, #6a11cb, #2575fc); 
+      background-size: 400% 400%;
+      animation: movingGradient 15s ease infinite;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: var(--light-text);
+    }
+
+    @keyframes movingGradient {
+      0% { background-position: 0% 50%; }
+      25% { background-position: 50% 50%; }
+      50% { background-position: 100% 50%; }
+      75% { background-position: 50% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    body.dark {
+      background: var(--dark-bg);
+      color: var(--dark-text);
+      animation: none;
+    }
+
+    .chat-container {
+      backdrop-filter: blur(16px);
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      width: 90%;
+      max-width: 750px;
+      height: 88vh;
+      border-radius: 20px;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    body.dark .chat-container {
+      background: #1e293b;
+      border: 1px solid #334155;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(0,0,0,0.1);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .header h2 { margin: 0; font-size: 1.2rem; }
+
+    .header button {
+      margin-left: 6px;
+      padding: 6px 12px;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .message {
+      padding: 12px 18px;
+      border-radius: 20px;
+      max-width: 75%;
+      line-height: 1.5;
+      font-size: 1rem;
+      word-wrap: break-word;
+    }
+
+    .user { background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; align-self: flex-end; }
+    .bot { background: linear-gradient(135deg, #ff758c, #ff7eb3); color: #fff; align-self: flex-start; white-space: pre-wrap; }
+
+    body.dark .user { background: #4f46e5; }
+    body.dark .bot { background: #334155; }
+
+    .message img { max-width: 100%; border-radius: 12px; margin-top: 8px; }
+
+    form {
+      display: flex;
+      gap: 6px;
+      padding: 10px;
+      border-top: 1px solid rgba(0,0,0,0.1);
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    textarea {
+      flex: 1;
+      resize: none;
+      border-radius: 12px;
+      border: none;
+      padding: 10px;
+      font-size: 15px;
+      background: rgba(255,255,255,0.2);
+      color: #000;
+      outline: none;
+      font-family: inherit;
+      min-height: 40px;
+      max-height: 120px;
+    }
+
+    body.dark textarea { background: #1e293b; color: var(--dark-text); }
+
+    .send-btn, .mic-btn {
+      color: #fff;
+      border: none;
+      border-radius: 12px;
+      padding: 0 14px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .send-btn { background: linear-gradient(135deg, #00f260, #0575e6); }
+    .mic-btn { background: linear-gradient(135deg, #ff6a00, #ee0979); }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="header">
+      <h2>🎤 Ravina AI Chatbot</h2>
+      <div>
+        <button id="save-btn">💾 Save</button>
+        <button id="clear-btn">🗑 Clear</button>
+        <button id="mode-btn">🌙 Mode</button>
+      </div>
+    </div>
+    <div id="chat-box" class="chat-box"></div>
+    <form id="chat-form">
+      <textarea id="user-input" rows="1" placeholder="Type or use mic..."></textarea>
+      <button type="button" class="mic-btn" id="mic-btn">🎤</button>
+      <button type="submit" class="send-btn">Send</button>
+    </form>
+  </div>
+
+  <script>
+    const API_KEY = "AIzaSyAMsBJOwinm2wosANybqotqq9NfeiJw1X8"; // Replace with your key
+    const API_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent";
+
+    const chatBox = document.getElementById("chat-box");
+    const form = document.getElementById("chat-form");
+    const input = document.getElementById("user-input");
+    const saveBtn = document.getElementById("save-btn");
+    const clearBtn = document.getElementById("clear-btn");
+    const modeBtn = document.getElementById("mode-btn");
+    const micBtn = document.getElementById("mic-btn");
+
+    let darkMode = false;
+    let recognition = null;
+
+    function appendMessage(content, role, isImage = false) {
+      const div = document.createElement("div");
+      div.className = `message ${role}`;
+      if (isImage) {
+        const img = document.createElement("img");
+        img.src = content;
+        div.appendChild(img);
+      } else {
+        div.textContent = content;
+      }
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function speakText(text) {
+      const speech = new SpeechSynthesisUtterance(text);
+      window.speechSynthesis.speak(speech);
+    }
+
+    async function getBotReply(prompt) {
+      try {
+        const resp = await fetch(API_URL, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-goog-api-key": API_KEY },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const data = await resp.json();
+        return data?.candidates?.[0]?.content?.parts?.[0]?.text || "⚠️ No reply.";
+      } catch (err) { console.error(err); return "⚠️ API Error."; }
+    }
+
+    // Send message
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const userText = input.value.trim();
+      if (!userText) return;
+      appendMessage(userText, "user");
+      input.value = "";
+      appendMessage("...", "bot");
+
+      try {
+        if (userText.toLowerCase().includes("generate image of")) {
+          const keyword = userText.split("generate image of")[1].trim().replace(/\s+/g, "-");
+          const imageUrl = `https://source.unsplash.com/600x400/?${encodeURIComponent(keyword)}`;
+          chatBox.lastChild.remove();
+          appendMessage(imageUrl, "bot", true);
+          speakText("Here's your image!");
+        } else {
+          const reply = await getBotReply(userText);
+          chatBox.lastChild.remove();
+          appendMessage(reply, "bot");
+          speakText(reply);
+        }
+      } catch (err) { console.error(err); }
+    });
+
+    // Save chat
+    saveBtn.addEventListener("click", () => {
+      const blob = new Blob([chatBox.innerHTML], { type: "text/html" });
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = `chat-${new Date().toISOString()}.html`;
+      link.click();
+    });
+
+    // Clear chat + stop mic & speech
+    clearBtn.addEventListener("click", () => {
+      chatBox.innerHTML = "";
+      if (recognition) {
+        recognition.stop();
+        recognition = null;
+      }
+      window.speechSynthesis.cancel();
+    });
+
+    // Toggle dark mode
+    modeBtn.addEventListener("click", () => {
+      darkMode = !darkMode;
+      document.body.classList.toggle("dark", darkMode);
+      modeBtn.textContent = darkMode ? "🌞 Mode" : "🌙 Mode";
+    });
+
+    // Mic button
+    window.SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    micBtn.addEventListener("click", () => {
+      if (!window.SpeechRecognition) {
+        alert("⚠️ Speech Recognition not supported in this browser.");
+        return;
+      }
+
+      try {
+        if (recognition) { recognition.stop(); recognition = null; return; }
+
+        recognition = new SpeechRecognition();
+        recognition.lang = "en-US";
+        recognition.interimResults = false;
+        recognition.continuous = false;
+        recognition.start();
+
+        recognition.onresult = (event) => {
+          const userSpeech = event.results[0][0].transcript;
+          input.value = userSpeech;
+          form.dispatchEvent(new Event("submit"));
+        };
+
+        recognition.onerror = (err) => { console.error(err); recognition.stop(); recognition = null; };
+        recognition.onend = () => { recognition = null; };
+      } catch (err) { console.error("Mic start failed:", err); }
+    });
+  </script>
+</body>
+</html>
